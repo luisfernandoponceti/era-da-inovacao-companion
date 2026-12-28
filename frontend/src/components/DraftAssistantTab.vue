@@ -69,8 +69,8 @@ const availableBonusCardIds = ref<string[]>([
 
 // Manual candidate mode
 const candidates = ref<DraftCandidate[]>([
-  { id: 'c-1', factionId: 'philosophers', terrainId: 'forest', palaceId: 'palace-6' },
-  { id: 'c-2', factionId: 'felines', terrainId: 'desert', palaceId: 'palace-5' },
+  { id: 'c-1', factionId: 'philosophers', terrainId: 'forest', palaceId: 'palace-6', bonusCardId: 'rb-spade-book' },
+  { id: 'c-2', factionId: 'felines', terrainId: 'desert', palaceId: 'palace-5', bonusCardId: 'rb-level-tools' },
 ]);
 
 // Result filters
@@ -92,6 +92,7 @@ function clearLockIfMatches(kind: DraftCategory, id: string) {
   if (kind === 'faction' && myLockedFactionId.value === id) myLockedFactionId.value = '';
   if (kind === 'terrain' && myLockedTerrainId.value === id) myLockedTerrainId.value = '';
   if (kind === 'palace' && myLockedPalaceId.value === id) myLockedPalaceId.value = '';
+  if (kind === 'bonusCard' && myLockedBonusCardId.value === id) myLockedBonusCardId.value = '';
 }
 
 function toggleMyLock(kind: DraftCategory, id: string) {
@@ -107,12 +108,14 @@ function toggleMyLock(kind: DraftCategory, id: string) {
       if (!availableTerrainIds.value.includes(id)) availableTerrainIds.value.push(id);
       opponentTerrainIds.value = opponentTerrainIds.value.filter((x) => x !== id);
     }
-  } else {
+  } else if (kind === 'palace') {
     myLockedPalaceId.value = myLockedPalaceId.value === id ? '' : id;
     if (myLockedPalaceId.value === id) {
       if (!availablePalaceIds.value.includes(id)) availablePalaceIds.value.push(id);
       opponentPalaceIds.value = opponentPalaceIds.value.filter((x) => x !== id);
     }
+  } else {
+    toggleBonusLock(id);
   }
 }
 
@@ -123,9 +126,13 @@ function lockPiece(kind: DraftCategory, id: string) {
   } else if (kind === 'terrain') {
     myLockedTerrainId.value = id;
     opponentTerrainIds.value = opponentTerrainIds.value.filter((x) => x !== id);
-  } else {
+  } else if (kind === 'palace') {
     myLockedPalaceId.value = id;
     opponentPalaceIds.value = opponentPalaceIds.value.filter((x) => x !== id);
+  } else {
+    myLockedBonusCardId.value = id;
+    if (!availableBonusCardIds.value.includes(id)) availableBonusCardIds.value.push(id);
+    opponentBonusCardIds.value = opponentBonusCardIds.value.filter((x) => x !== id);
   }
 }
 
@@ -141,11 +148,13 @@ function toggleOpponentPiece(kind: DraftCategory, id: string) {
     if (opponentTerrainIds.value.includes(id) && !availableTerrainIds.value.includes(id)) {
       availableTerrainIds.value.push(id);
     }
-  } else {
+  } else if (kind === 'palace') {
     toggleInList(opponentPalaceIds.value, id);
     if (opponentPalaceIds.value.includes(id) && !availablePalaceIds.value.includes(id)) {
       availablePalaceIds.value.push(id);
     }
+  } else {
+    toggleOpponentBonus(id);
   }
 }
 
@@ -154,6 +163,7 @@ function markOpponentTook(kind: DraftCategory, id: string) {
   if (kind === 'faction' && !opponentFactionIds.value.includes(id)) opponentFactionIds.value.push(id);
   if (kind === 'terrain' && !opponentTerrainIds.value.includes(id)) opponentTerrainIds.value.push(id);
   if (kind === 'palace' && !opponentPalaceIds.value.includes(id)) opponentPalaceIds.value.push(id);
+  if (kind === 'bonusCard' && !opponentBonusCardIds.value.includes(id)) opponentBonusCardIds.value.push(id);
 }
 
 function lockRecommendedNextPick() {
@@ -244,7 +254,7 @@ function getBonusCardName(id: string): string {
 
 function addCandidate() {
   if (candidates.value.length >= 12) return;
-  candidates.value.push({ id: `c-${Date.now()}`, factionId: 'omar', terrainId: 'plains', palaceId: 'palace-1' });
+  candidates.value.push({ id: `c-${Date.now()}`, factionId: 'omar', terrainId: 'plains', palaceId: 'palace-1', bonusCardId: 'rb-guild-power' });
 }
 
 function removeCandidate(idx: number) {
@@ -282,22 +292,26 @@ const analysis = computed(() => {
 });
 
 const myLockedCount = computed(
-  () => Number(Boolean(myLockedFactionId.value)) + Number(Boolean(myLockedTerrainId.value)) + Number(Boolean(myLockedPalaceId.value))
+  () =>
+    Number(Boolean(myLockedFactionId.value)) +
+    Number(Boolean(myLockedTerrainId.value)) +
+    Number(Boolean(myLockedPalaceId.value)) +
+    Number(Boolean(myLockedBonusCardId.value))
 );
 
 const wavesGrouped = computed(() => {
   const order = analysis.value?.draftOrder ?? [];
-  return ([1, 2, 3] as const).map((wave) => ({
+  return ([1, 2, 3, 4] as const).map((wave) => ({
     wave,
     direction:
       draftFormat.value === 'reverse_snake'
-        ? wave === 2
-          ? '1→N'
-          : 'N→1'
+        ? wave % 2 === 1
+          ? 'N→1'
+          : '1→N'
         : draftFormat.value === 'standard_snake'
-          ? wave === 2
-            ? 'N→1'
-            : '1→N'
+          ? wave % 2 === 1
+            ? '1→N'
+            : 'N→1'
           : '1→N',
     slots: order.filter((s) => s.wave === wave),
   }));
@@ -446,7 +460,7 @@ async function startMatchFromCandidate(
             Draft BGA — Reverse Snake (Temporada Atual)
           </h2>
           <p class="muted" style="margin: 2px 0 0">
-            Somente consultivo: acompanhe a ordem da cobra reversa (<strong>N→1 · 1→N · N→1</strong>) e trave a peça com maior queda se roubarem.
+            Somente consultivo: 4 ondas na cobra reversa (<strong>N→1 · 1→N · N→1 · 1→N</strong>) cobrindo <strong>Raça, Cor, Palácio e Bônus da Rodada R1</strong>.
           </p>
         </div>
 
@@ -723,29 +737,38 @@ async function startMatchFromCandidate(
             <h3 class="card-title">Candidatos Manuais</h3>
             <button class="btn btn-sm" @click="addCandidate">+ Candidato</button>
           </div>
-          <div class="grid" style="gap: 8px">
-            <div v-for="(cand, idx) in candidates" :key="cand.id ?? idx" class="grid grid-4" style="align-items: end; gap: 6px">
-              <div class="field">
-                <label>Raça</label>
-                <select v-model="cand.factionId" class="select">
-                  <option v-for="f in store.catalog?.factions" :key="f.id" :value="f.id">{{ f.namePt }}</option>
+          <div class="grid" style="gap: 10px">
+            <div v-for="(cand, idx) in candidates" :key="cand.id ?? idx" class="list-item" style="cursor: default">
+              <div class="grid grid-4" style="align-items: end; gap: 6px">
+                <div class="field">
+                  <label>Raça</label>
+                  <select v-model="cand.factionId" class="select">
+                    <option v-for="f in store.catalog?.factions" :key="f.id" :value="f.id">{{ f.namePt }}</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Cor</label>
+                  <select v-model="cand.terrainId" class="select">
+                    <option v-for="t in store.catalog?.terrains" :key="t.id" :value="t.id">{{ t.namePt }}</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Palácio</label>
+                  <select v-model="cand.palaceId" class="select">
+                    <option v-for="p in store.catalog?.palaces" :key="p.id" :value="p.id">#{{ p.number }}</option>
+                  </select>
+                </div>
+                <button class="btn btn-danger btn-sm" :disabled="candidates.length <= 1" @click="removeCandidate(idx)">
+                  Remover
+                </button>
+              </div>
+              <div class="field" style="margin-top: 6px">
+                <label>Bônus da Rodada R1</label>
+                <select v-model="cand.bonusCardId" class="select">
+                  <option value="">Automático (melhor do pool)</option>
+                  <option v-for="bc in store.catalog?.bonusCards" :key="'mc-' + bc.id" :value="bc.id">{{ bc.namePt }}</option>
                 </select>
               </div>
-              <div class="field">
-                <label>Cor</label>
-                <select v-model="cand.terrainId" class="select">
-                  <option v-for="t in store.catalog?.terrains" :key="t.id" :value="t.id">{{ t.namePt }}</option>
-                </select>
-              </div>
-              <div class="field">
-                <label>Palácio</label>
-                <select v-model="cand.palaceId" class="select">
-                  <option v-for="p in store.catalog?.palaces" :key="p.id" :value="p.id">#{{ p.number }}</option>
-                </select>
-              </div>
-              <button class="btn btn-danger btn-sm" :disabled="candidates.length <= 1" @click="removeCandidate(idx)">
-                Remover
-              </button>
             </div>
           </div>
         </div>
@@ -832,11 +855,11 @@ async function startMatchFromCandidate(
 
       <!-- RIGHT COLUMN (STICKY): LIVE DECISION ENGINE -->
       <aside v-if="analysis" class="sticky-col">
-        <!-- My Locked Draft Slots (incl. Bônus da Rodada R1!) -->
+        <!-- My Locked Draft Slots (4 official picks incl. Bônus da Rodada R1) -->
         <div class="card">
           <div class="between" style="margin-bottom: 8px">
-            <span class="section-label">Seu Tabuleiro no Draft ({{ myLockedCount }}/3 + Bônus)</span>
-            <span class="badge badge-purple">Seat {{ mySeat }}º · {{ draftFormat === 'reverse_snake' ? 'Reverse Snake' : draftFormat === 'standard_snake' ? 'Snake' : 'Linear' }}</span>
+            <span class="section-label">Seu Tabuleiro no Draft ({{ myLockedCount }}/4)</span>
+            <span class="badge badge-purple">Seat {{ mySeat }}º · {{ draftFormat === 'reverse_snake' ? 'Reverse Snake (4 ondas)' : draftFormat === 'standard_snake' ? 'Snake' : 'Linear' }}</span>
           </div>
           <div class="my-slots">
             <div class="my-slot" :class="{ filled: Boolean(myLockedFactionId) }">
@@ -867,12 +890,12 @@ async function startMatchFromCandidate(
                 <button v-if="myLockedPalaceId" class="btn btn-sm" style="padding: 1px 5px" @click="myLockedPalaceId = ''">✕</button>
               </div>
             </div>
-          </div>
-          <div class="my-slot" :class="{ filled: Boolean(myLockedBonusCardId) }" style="margin-top: 8px">
-            <div class="muted" style="font-size: 10px">Bônus da Rodada R1</div>
-            <div class="between" style="margin-top: 2px; flex-wrap: nowrap">
-              <strong>{{ myLockedBonusCardId ? getBonusCardName(myLockedBonusCardId) : 'Selecione no pool ou aceite a recomendação abaixo' }}</strong>
-              <button v-if="myLockedBonusCardId" class="btn btn-sm" style="padding: 1px 5px" @click="myLockedBonusCardId = ''">✕</button>
+            <div class="my-slot" :class="{ filled: Boolean(myLockedBonusCardId) }">
+              <div class="muted" style="font-size: 10px">Bônus da Rodada R1</div>
+              <div class="between" style="margin-top: 2px; flex-wrap: nowrap">
+                <strong style="font-size: 11px">{{ myLockedBonusCardId ? getBonusCardName(myLockedBonusCardId) : '—' }}</strong>
+                <button v-if="myLockedBonusCardId" class="btn btn-sm" style="padding: 1px 5px" @click="myLockedBonusCardId = ''">✕</button>
+              </div>
             </div>
           </div>
         </div>
@@ -932,27 +955,32 @@ async function startMatchFromCandidate(
 
           <p style="margin: 0 0 10px; font-size: 12px">{{ topCandidate.whyBestChoice }}</p>
 
-          <!-- 5 Pillar Visual Bars -->
+          <!-- 6 Pillar Visual Bars (sum = 100) -->
           <div class="grid" style="gap: 5px; margin-bottom: 10px">
             <div class="score-bar-row">
               <span>Raça + Palácio</span>
-              <div class="score-bar"><div class="score-bar-fill" :style="{ width: `${(topCandidate.scoreBreakdown.factionPalace / 30) * 100}%` }"></div></div>
-              <span class="num-mono" style="text-align: right">{{ topCandidate.scoreBreakdown.factionPalace }}/30</span>
+              <div class="score-bar"><div class="score-bar-fill" :style="{ width: `${(topCandidate.scoreBreakdown.factionPalace / 28) * 100}%` }"></div></div>
+              <span class="num-mono" style="text-align: right">{{ topCandidate.scoreBreakdown.factionPalace }}/28</span>
             </div>
             <div class="score-bar-row">
               <span>Rodadas + Ciência</span>
-              <div class="score-bar"><div class="score-bar-fill" :style="{ width: `${(topCandidate.scoreBreakdown.roundTiming / 26) * 100}%` }"></div></div>
-              <span class="num-mono" style="text-align: right">{{ topCandidate.scoreBreakdown.roundTiming }}/26</span>
+              <div class="score-bar"><div class="score-bar-fill" :style="{ width: `${(topCandidate.scoreBreakdown.roundTiming / 24) * 100}%` }"></div></div>
+              <span class="num-mono" style="text-align: right">{{ topCandidate.scoreBreakdown.roundTiming }}/24</span>
             </div>
             <div class="score-bar-row">
               <span>Inovações</span>
-              <div class="score-bar"><div class="score-bar-fill" :style="{ width: `${(topCandidate.scoreBreakdown.innovations / 16) * 100}%` }"></div></div>
-              <span class="num-mono" style="text-align: right">{{ topCandidate.scoreBreakdown.innovations }}/16</span>
+              <div class="score-bar"><div class="score-bar-fill" :style="{ width: `${(topCandidate.scoreBreakdown.innovations / 14) * 100}%` }"></div></div>
+              <span class="num-mono" style="text-align: right">{{ topCandidate.scoreBreakdown.innovations }}/14</span>
             </div>
             <div class="score-bar-row">
-              <span>Livros + Bônus</span>
-              <div class="score-bar"><div class="score-bar-fill" :style="{ width: `${(topCandidate.scoreBreakdown.tableExtras / 14) * 100}%` }"></div></div>
-              <span class="num-mono" style="text-align: right">{{ topCandidate.scoreBreakdown.tableExtras }}/14</span>
+              <span>Bônus da Rodada</span>
+              <div class="score-bar"><div class="score-bar-fill vor-fill" :style="{ width: `${(topCandidate.scoreBreakdown.roundBonus / 12) * 100}%` }"></div></div>
+              <span class="num-mono" style="text-align: right">{{ topCandidate.scoreBreakdown.roundBonus }}/12</span>
+            </div>
+            <div class="score-bar-row">
+              <span>Ações de Livro</span>
+              <div class="score-bar"><div class="score-bar-fill" :style="{ width: `${(topCandidate.scoreBreakdown.tableExtras / 8) * 100}%` }"></div></div>
+              <span class="num-mono" style="text-align: right">{{ topCandidate.scoreBreakdown.tableExtras }}/8</span>
             </div>
             <div class="score-bar-row">
               <span>Roda de Terrenos</span>
@@ -964,9 +992,9 @@ async function startMatchFromCandidate(
           <div class="muted" style="font-size: 11px; margin-bottom: 6px">
             <strong>Roda:</strong> {{ topCandidate.mapContentionAlert }}
           </div>
-          <div v-if="topCandidate.recommendedBonusCard" class="muted" style="font-size: 11px; margin-bottom: 8px">
-            <strong>Carta Bônus R1:</strong>
-            <span class="badge badge-green" style="margin-left: 4px">{{ topCandidate.recommendedBonusCard.namePt }}</span>
+          <div v-if="topCandidate.recommendedBonusCard" class="banner banner-success" style="padding: 7px 10px; font-size: 11px; margin-bottom: 8px">
+            <strong>Bônus da Rodada R1:</strong> {{ topCandidate.recommendedBonusCard.namePt }}
+            <div class="muted" style="font-size: 10.5px; margin-top: 2px; color: #dcfce7">{{ topCandidate.recommendedBonusCard.reason }}</div>
           </div>
           <div class="row" style="gap: 4px; margin-bottom: 10px">
             <span v-for="inn in topCandidate.topInnovations" :key="inn.id" class="badge badge-purple">
@@ -1029,6 +1057,9 @@ async function startMatchFromCandidate(
                   <span class="badge badge-red">{{ alt.marginOverNext }}</span>
                 </div>
               </div>
+              <div v-if="alt.recommendedBonusCard" class="muted" style="font-size: 10.5px; margin-top: 4px">
+                Bônus R1: <strong style="color: #bbf7d0">{{ alt.recommendedBonusCard.namePt }}</strong>
+              </div>
               <div v-if="mode === 'pool'" class="row" style="margin-top: 5px; gap: 4px">
                 <button class="btn btn-sm" style="padding: 2px 6px; font-size: 10px" @click="markOpponentTook('faction', alt.candidate.factionId)">
                   ✕ {{ alt.factionName }}
@@ -1038,6 +1069,14 @@ async function startMatchFromCandidate(
                 </button>
                 <button class="btn btn-sm" style="padding: 2px 6px; font-size: 10px" @click="markOpponentTook('palace', alt.candidate.palaceId)">
                   ✕ {{ store.getPalaceShort(alt.candidate.palaceId) }}
+                </button>
+                <button
+                  v-if="alt.recommendedBonusCard"
+                  class="btn btn-sm"
+                  style="padding: 2px 6px; font-size: 10px"
+                  @click="markOpponentTook('bonusCard', alt.recommendedBonusCard.id)"
+                >
+                  ✕ Bônus
                 </button>
               </div>
             </div>

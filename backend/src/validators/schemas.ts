@@ -181,6 +181,7 @@ export const draftAnalysisSchema = z
           factionId: z.string().min(1),
           terrainId: z.string().min(1),
           palaceId: z.string().min(1),
+          bonusCardId: z.string().optional(),
         })
       )
       .max(20)
@@ -205,7 +206,7 @@ export const draftAnalysisSchema = z
     draftPosition: z.number().int().min(1).max(5).optional(),
     draftFormat: z.enum(['reverse_snake', 'standard_snake', 'linear']).optional(),
     mySeat: z.number().int().min(1).max(5).optional(),
-    currentPickNumber: z.number().int().min(1).max(15).optional(),
+    currentPickNumber: z.number().int().min(1).max(20).optional(),
     myLockedFactionId: z.string().optional(),
     myLockedTerrainId: z.string().optional(),
     myLockedPalaceId: z.string().optional(),

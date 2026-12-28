@@ -11,6 +11,7 @@ import {
 import type {
   BestMoveInput,
   BestMoveResult,
+  BonusCardItem,
   CategoryVorOption,
   DraftAnalysisInput,
   DraftAnalysisResult,
@@ -26,6 +27,7 @@ import type {
   MoveBlockability,
   NearMissMove,
   NextPickRecommendation,
+  PalaceItem,
   ParsedBgaLogResult,
   PhaseOneIncomeInput,
   PhaseOneIncomeResult,
@@ -35,6 +37,7 @@ import type {
   RecommendedMove,
   RoundPlanInput,
   RoundPlanResult,
+  RoundScoringItem,
   RoundStepLedgerEntry,
   ScienceId,
   SwingHint,
@@ -447,7 +450,7 @@ export function buildDraftOrder(
   format: DraftFormat = 'reverse_snake'
 ): DraftPickSlot[] {
   const n = Math.min(5, Math.max(2, Math.floor(playerCount)));
-  const waves: Array<{ wave: 1 | 2 | 3; seats: number[] }> = [];
+  const waves: Array<{ wave: 1 | 2 | 3 | 4; seats: number[] }> = [];
   const asc = Array.from({ length: n }, (_, i) => i + 1);
   const desc = [...asc].reverse();
 
@@ -455,14 +458,17 @@ export function buildDraftOrder(
     waves.push({ wave: 1, seats: desc });
     waves.push({ wave: 2, seats: asc });
     waves.push({ wave: 3, seats: desc });
+    waves.push({ wave: 4, seats: asc });
   } else if (format === 'standard_snake') {
     waves.push({ wave: 1, seats: asc });
     waves.push({ wave: 2, seats: desc });
     waves.push({ wave: 3, seats: asc });
+    waves.push({ wave: 4, seats: desc });
   } else {
     waves.push({ wave: 1, seats: asc });
     waves.push({ wave: 2, seats: asc });
     waves.push({ wave: 3, seats: asc });
+    waves.push({ wave: 4, seats: asc });
   }
 
   const raw: DraftPickSlot[] = [];
@@ -483,6 +489,122 @@ export function buildDraftOrder(
   }
 
   return raw;
+}
+
+function scoreRoundBonusForSetup(
+  bc: BonusCardItem,
+  factionId: string,
+  palace: PalaceItem | undefined,
+  activeRounds: Array<{ round: number; tile: RoundScoringItem }>,
+  combinedTags: Set<string>
+): { score: number; reason: string } {
+  const overlap = bc.synergyTags.filter((tag) => combinedTags.has(tag));
+  let score = 3 + overlap.length * 1.5;
+  const highlights: string[] = [];
+
+  const r1Id = activeRounds.find((a) => a.round === 1)?.tile.id ?? '';
+  const r2Id = activeRounds.find((a) => a.round === 2)?.tile.id ?? '';
+  const r1Tags = new Set(activeRounds.find((a) => a.round === 1)?.tile.synergyTags ?? []);
+
+  if (bc.id === 'rb-river-reach') {
+    if (factionId === 'navigators') {
+      score += 5.5;
+      highlights.push('combo Navegadores (+4 PV por Oficina no rio!)');
+    } else if (r1Tags.has('workshops')) {
+      score += 2.5;
+      highlights.push('alinha com Oficina na R1');
+    }
+  } else if (bc.id === 'rb-pass-palace') {
+    if (factionId === 'monks') {
+      score += 5.5;
+      highlights.push('Universidade inicial dos Monges já garante +4 PV grátis!');
+    } else if (palace?.timing === 'early') {
+      score += 3;
+      highlights.push('ótimo se erguer o Palácio já na R1');
+    }
+  } else if (bc.id === 'rb-spade-book') {
+    if (factionId === 'goblins') {
+      score += 4.5;
+      highlights.push('Pá grátis ativa +2$ dos Goblins');
+    } else if (factionId === 'philosophers' || factionId === 'inventors') {
+      score += 3.5;
+      highlights.push('1 Livro cedo acelera Inovação');
+    }
+    if (r1Id === 'rs-spade-engineering') {
+      score += 2.5;
+      highlights.push('pontua Terraformação na R1');
+    }
+  } else if (bc.id === 'rb-guild-power') {
+    if (r1Id === 'rs-guild-law' || r1Id === 'rs-guild-medicine') {
+      score += 3.5;
+      highlights.push('empilha +3 PV com Guilda na R1');
+    }
+    if (factionId === 'illusionists' || factionId === 'psychics' || factionId === 'omar') {
+      score += 2.5;
+      highlights.push('alimenta economia/ações de Poder');
+    }
+  } else if (bc.id === 'rb-power-coins') {
+    if (factionId === 'illusionists' || factionId === 'psychics') {
+      score += 4.5;
+      highlights.push('dispara Ações de Poder disputadas logo na R1');
+    } else if (factionId === 'monks') {
+      score += 2.5;
+      highlights.push('alivia liquidez inicial dos Monges');
+    }
+  } else if (bc.id === 'rb-coins-6') {
+    if (factionId === 'monks' || factionId === 'inventors') {
+      score += 4;
+      highlights.push('liquidez essencial na abertura');
+    } else if (r1Tags.has('guilds') || r1Tags.has('schools')) {
+      score += 2.5;
+      highlights.push('banca upgrade na R1');
+    }
+  } else if (bc.id === 'rb-level-tools') {
+    if (factionId === 'blessed' || factionId === 'felines' || factionId === 'navigators') {
+      score += 3;
+      highlights.push('acelera Ciência + Ferramentas na R1');
+    } else if (factionId === 'goblins') {
+      score += 2.5;
+      highlights.push('+2 Ferramentas turbinam terraformação');
+    }
+    if (r1Id === 'rs-science-medicine') {
+      score += 2.5;
+      highlights.push('pontua Ciência na R1');
+    }
+  } else if (bc.id === 'rb-pass-school') {
+    if (r1Id === 'rs-school-banking' || r2Id === 'rs-school-banking') {
+      score += 3.5;
+      highlights.push('sinergia direta com Escola cedo');
+    }
+    if (factionId === 'philosophers' || factionId === 'inventors') {
+      score += 2.5;
+      highlights.push('impulsiona corrida de Competências/Livros');
+    }
+  } else if (bc.id === 'rb-scholar') {
+    if (factionId === 'blessed' || factionId === 'philosophers') {
+      score += 3.5;
+      highlights.push('acelera trilhas científicas');
+    }
+    if (r1Id === 'rs-science-medicine') {
+      score += 2.5;
+      highlights.push('pontua avanço de Ciência na R1');
+    }
+  } else if (bc.id === 'rb-bridge-book') {
+    if (factionId === 'moles' || factionId === 'felines' || factionId === 'philosophers') {
+      score += 3;
+      highlights.push('conecta rede e gera 1 Livro cedo');
+    }
+  }
+
+  const finalScore = Math.min(12, Math.max(0, Math.round(score)));
+  const reason =
+    highlights.length > 0
+      ? highlights.join(' · ')
+      : overlap.length > 0
+        ? `Combina com ${overlap.slice(0, 3).join(', ')} no seu setup.`
+        : bc.description;
+
+  return { score: finalScore, reason };
 }
 
 export function analyzeDraftSynergy(input: DraftAnalysisInput): DraftAnalysisResult {
@@ -515,7 +637,7 @@ export function analyzeDraftSynergy(input: DraftAnalysisInput): DraftAnalysisRes
     ? BONUS_CARDS.filter((bc) => bc.id === input.myLockedBonusCardId)
     : input.availableBonusCardIds && input.availableBonusCardIds.length > 0
       ? BONUS_CARDS.filter((bc) => input.availableBonusCardIds!.includes(bc.id) && !oppBonusCards.has(bc.id))
-      : [];
+      : BONUS_CARDS.filter((bc) => !oppBonusCards.has(bc.id));
 
   const oppFactions = new Set(input.opponentFactionIds ?? []);
   const oppTerrains = new Set(input.opponentTerrainIds ?? []);
@@ -561,7 +683,7 @@ export function analyzeDraftSynergy(input: DraftAnalysisInput): DraftAnalysisRes
         }
       }
     }
-    poolSummary = `${factionsPool.length} raça(s) × ${terrainsPool.length} cor(es) × ${palacesPool.length} palácio(s) livres`;
+    poolSummary = `${factionsPool.length} raça(s) × ${terrainsPool.length} cor(es) × ${palacesPool.length} palácio(s) × ${poolBonusCards.length} bônus`;
   } else {
     candidateList = input.candidates ?? [];
     poolSummary = `${candidateList.length} combinação(ões) manual(is) avaliada(s)`;
@@ -578,7 +700,7 @@ export function analyzeDraftSynergy(input: DraftAnalysisInput): DraftAnalysisRes
     const palaceTags = new Set(palace?.synergyTags ?? []);
     const combinedTags = new Set([...factionTags, ...palaceTags]);
 
-    // 1. Faction + Palace overlap (max 30)
+    // 1. Faction + Palace overlap (max 28)
     const sharedTags = [...factionTags].filter((tag) => palaceTags.has(tag));
     let timingSynergyBonus = 0;
     if (
@@ -590,21 +712,27 @@ export function analyzeDraftSynergy(input: DraftAnalysisInput): DraftAnalysisRes
       timingSynergyBonus = 3;
     } else if (candidate.factionId === 'psychics' && palace?.synergyTags.includes('power')) {
       timingSynergyBonus = 3;
+    } else if (candidate.factionId === 'illusionists' && palace?.synergyTags.includes('power')) {
+      timingSynergyBonus = 3;
     } else if (candidate.factionId === 'moles' && palace?.synergyTags.includes('network')) {
       timingSynergyBonus = 3;
+    } else if (candidate.factionId === 'navigators' && (palace?.synergyTags.includes('shipping') || palace?.synergyTags.includes('workshops'))) {
+      timingSynergyBonus = 3;
+    } else if (candidate.factionId === 'goblins' && palace?.synergyTags.includes('terraforming')) {
+      timingSynergyBonus = 3;
     }
-    const factionPalace = Math.min(30, 10 + sharedTags.length * 7 + timingSynergyBonus);
+    const factionPalace = Math.min(28, Math.round(9 + sharedTags.length * 6.5 + timingSynergyBonus));
 
-    // 2. Round Scoring + Round Science Bonus (max 26: 20 scoring + 6 science)
+    // 2. Round Scoring + Round Science Bonus (max 24: 18 scoring + 6 science)
     let timingRaw = 0;
     for (const { round, tile } of activeRounds) {
       const tagMatches = tile.synergyTags.filter((tag) => combinedTags.has(tag)).length;
       if (tagMatches > 0) {
         const idealBoost = tile.idealRounds.includes(round) ? 1.3 : 0.9;
-        timingRaw += tagMatches * 2.6 * idealBoost;
+        timingRaw += tagMatches * 2.4 * idealBoost;
       }
     }
-    const scoringPart = activeRounds.length > 0 ? Math.min(20, Math.round(timingRaw)) : 10;
+    const scoringPart = activeRounds.length > 0 ? Math.min(18, Math.round(timingRaw)) : 9;
 
     let sciencePart = 3;
     if (roundSciences.length > 0) {
@@ -614,15 +742,18 @@ export function analyzeDraftSynergy(input: DraftAnalysisInput): DraftAnalysisRes
       } else if (candidate.factionId === 'felines') {
         const fmCount = roundSciences.filter((s) => s === 'banking' || s === 'medicine').length;
         sciencePart = fmCount >= 2 ? 6 : fmCount >= 1 ? 4 : 2;
+      } else if (candidate.factionId === 'navigators') {
+        const lawCount = roundSciences.filter((s) => s === 'law').length;
+        sciencePart = lawCount >= 2 ? 6 : lawCount >= 1 ? 4 : 3;
       } else if (combinedTags.has('science') || combinedTags.has('scholars')) {
         sciencePart = Math.min(6, 2 + Math.round(roundSciences.length * 0.7));
       } else {
         sciencePart = 2;
       }
     }
-    const roundTiming = Math.min(26, scoringPart + sciencePart);
+    const roundTiming = Math.min(24, scoringPart + sciencePart);
 
-    // 3. Available Innovations synergy (max 16)
+    // 3. Available Innovations synergy (max 14)
     const scoredInnovations = poolInnovations
       .map((inn) => {
         const overlap = inn.synergyTags.filter((tag) => combinedTags.has(tag));
@@ -631,42 +762,46 @@ export function analyzeDraftSynergy(input: DraftAnalysisInput): DraftAnalysisRes
       .sort((a, b) => b.score - a.score);
 
     const topInnScore = scoredInnovations.slice(0, 3).reduce((acc, s) => acc + s.score, 0);
-    const innovations = Math.min(16, Math.round(topInnScore * 1.9));
+    const innovations = Math.min(14, Math.round(topInnScore * 1.7));
 
-    // 4. Table Extras: Book Actions (max 7) + Pass Bonus Cards (max 7) = max 14
-    let bookPart = 3;
+    // 4. Round Bonus R1 (max 12) — dedicated pillar!
+    const manualBonus = candidate.bonusCardId
+      ? BONUS_CARDS.find((bc) => bc.id === candidate.bonusCardId)
+      : undefined;
+    let roundBonus = 0;
+    let recommendedBonusCard: DraftCandidateAnalysis['recommendedBonusCard'] = null;
+    if (manualBonus) {
+      const evaluated = scoreRoundBonusForSetup(manualBonus, candidate.factionId, palace, activeRounds, combinedTags);
+      roundBonus = evaluated.score;
+      recommendedBonusCard = { id: manualBonus.id, namePt: manualBonus.namePt, reason: evaluated.reason };
+    } else if (poolBonusCards.length > 0) {
+      const rankedBonus = poolBonusCards
+        .map((bc) => ({
+          bc,
+          ...scoreRoundBonusForSetup(bc, candidate.factionId, palace, activeRounds, combinedTags),
+        }))
+        .sort((a, b) => b.score - a.score);
+      const bestBc = rankedBonus[0];
+      roundBonus = bestBc.score;
+      recommendedBonusCard = {
+        id: bestBc.bc.id,
+        namePt: bestBc.bc.namePt,
+        reason: bestBc.reason,
+      };
+    }
+
+    // 5. Book Actions (max 8)
+    let tableExtras = 4;
     if (poolBookActions.length > 0) {
       const baScore = poolBookActions
         .map((ba) => ba.synergyTags.filter((tag) => combinedTags.has(tag)).length)
         .sort((a, b) => b - a)
         .slice(0, 2)
         .reduce((acc, v) => acc + v, 0);
-      bookPart = Math.min(7, 1 + baScore * 2);
+      tableExtras = Math.min(8, 2 + baScore * 2);
     }
 
-    let bonusCardPart = 3;
-    let recommendedBonusCard: DraftCandidateAnalysis['recommendedBonusCard'] = null;
-    if (poolBonusCards.length > 0) {
-      const rankedBonus = poolBonusCards
-        .map((bc) => {
-          const overlap = bc.synergyTags.filter((tag) => combinedTags.has(tag));
-          return { bc, overlap };
-        })
-        .sort((a, b) => b.overlap.length - a.overlap.length);
-      const bestBc = rankedBonus[0];
-      bonusCardPart = Math.min(7, 2 + bestBc.overlap.length * 2);
-      recommendedBonusCard = {
-        id: bestBc.bc.id,
-        namePt: bestBc.bc.namePt,
-        reason:
-          bestBc.overlap.length > 0
-            ? `Combina com ${bestBc.overlap.join(', ')} no seu setup.`
-            : bestBc.bc.description,
-      };
-    }
-    const tableExtras = Math.min(14, bookPart + bonusCardPart);
-
-    // 5. Terrain Wheel Contention vs opponents (max 14)
+    // 6. Terrain Wheel Contention vs opponents (max 14)
     const distance1Neighbors: string[] = [];
     const distance2Neighbors: string[] = [];
     for (const oppTerrainId of input.opponentTerrainIds) {
@@ -679,7 +814,7 @@ export function analyzeDraftSynergy(input: DraftAnalysisInput): DraftAnalysisRes
     let mapSafety = 11;
     let mapContentionAlert = 'Sem vizinhos imediatos informados na Roda de Terrenos.';
     if (distance1Neighbors.length >= 2) {
-      const mobileFaction = candidate.factionId === 'moles' || candidate.factionId === 'nomads';
+      const mobileFaction = candidate.factionId === 'moles' || candidate.factionId === 'navigators';
       mapSafety = mobileFaction ? 9 : 6;
       mapContentionAlert = mobileFaction
         ? `Disputa de 1 pá com ${distance1Neighbors.join(', ')}, mas ${faction?.namePt} contornam bloqueios bem!`
@@ -692,7 +827,10 @@ export function analyzeDraftSynergy(input: DraftAnalysisInput): DraftAnalysisRes
       mapContentionAlert = `Distância média (2 pás) de ${distance2Neighbors.join(', ')}: expansão confortável com menor atrito.`;
     }
 
-    const synergyScore = Math.min(100, Math.max(0, factionPalace + roundTiming + innovations + tableExtras + mapSafety));
+    const synergyScore = Math.min(
+      100,
+      Math.max(0, factionPalace + roundTiming + innovations + roundBonus + tableExtras + mapSafety)
+    );
 
     const r1 = activeRounds.find((a) => a.round === 1)?.tile.namePt;
     const r2 = activeRounds.find((a) => a.round === 2)?.tile.namePt;
@@ -700,14 +838,14 @@ export function analyzeDraftSynergy(input: DraftAnalysisInput): DraftAnalysisRes
       palace?.timing === 'early'
         ? `Priorize ${palace.namePt} já na R1–R2 para extrair renda/ação por mais rodadas.`
         : palace?.timing === 'late'
-          ? `Segure ${palace?.namePt} para R4–R6 e foque em Oficinas/Guildas/Escolas na abertura.`
+          ? `Segure ${palace.namePt} para R4–R6 e foque em Oficinas/Guildas/Escolas na abertura.`
           : `Planeje ${palace?.namePt} entre R2 e R4 conforme o fluxo de moedas e vizinhos.`;
 
     const openingPlan = [
       palaceTimingHint,
       r1 ? `Rodada 1 foca ${r1}.` : '',
       r2 ? `Prepare Rodada 2 para ${r2}.` : '',
-      recommendedBonusCard ? `Carta bônus R1 ideal: ${recommendedBonusCard.namePt}.` : '',
+      recommendedBonusCard ? `Bônus da Rodada R1 ideal: ${recommendedBonusCard.namePt}.` : '',
       faction ? `Dica da facção: ${faction.bgaTips}` : '',
     ]
       .filter(Boolean)
@@ -725,10 +863,10 @@ export function analyzeDraftSynergy(input: DraftAnalysisInput): DraftAnalysisRes
     const draftOrderTip =
       format === 'reverse_snake'
         ? seat === input.playerCount
-          ? `Reverse Snake (Você = ${seat}º em R1): você faz o 1º pick geral! Trave primeiro ${faction?.namePt ?? 'a raça'} ou ${palaceShort} mais forte; depois tem picks seguidos nas ondas 2→3.`
+          ? `Reverse Snake 4 ondas (Seat ${seat}º em R1): faz o 1º pick geral! Trave ${faction?.namePt ?? 'a raça'} ou ${palaceShort} mais forte; depois tem cotovelo duplo nas ondas 2→3.`
           : seat === 1
-            ? `Reverse Snake (Você = 1º em R1): no cotovelo das ondas 1→2 você escolhe 2 peças SEGUIDAS (#${input.playerCount} e #${input.playerCount + 1}). Planeje o par!`
-            : `Reverse Snake (Você = ${seat}º em R1): priorize a peça com maior queda se roubarem (VOR) antes da volta da cobra.`
+            ? `Reverse Snake 4 ondas (Seat 1º em R1): tem cotovelo duplo nas ondas 1→2 e 3→4! Planeje pares (ex.: Palácio + Bônus da Rodada).`
+            : `Reverse Snake 4 ondas (Seat ${seat}º em R1): priorize a peça com maior queda se roubarem (VOR) entre Raça, Cor, Palácio e Bônus R1.`
         : seat >= input.playerCount
           ? `Último no snake: você escolhe 2 peças seguidas — trave o par exato ${faction?.namePt} + ${palaceShort}!`
           : `Posição ${seat}º: priorize a peça mais disputada e observe se o vizinho de 1 pá na Roda já foi pego.`;
@@ -744,11 +882,13 @@ export function analyzeDraftSynergy(input: DraftAnalysisInput): DraftAnalysisRes
       reasons.push(`Inovação-chave na mesa: ${topInnovations[0].namePt}.`);
     }
     if (recommendedBonusCard) {
-      reasons.push(`Melhor carta bônus R1: ${recommendedBonusCard.namePt}.`);
+      reasons.push(`Bônus da Rodada R1 ideal: ${recommendedBonusCard.namePt} (${recommendedBonusCard.reason}).`);
     }
 
     return {
-      candidate,
+      candidate: recommendedBonusCard
+        ? { ...candidate, bonusCardId: recommendedBonusCard.id }
+        : candidate,
       factionName: faction?.namePt ?? candidate.factionId,
       terrainName: terrain?.namePt ?? candidate.terrainId,
       palaceName: palace?.namePt ?? candidate.palaceId,
@@ -762,6 +902,7 @@ export function analyzeDraftSynergy(input: DraftAnalysisInput): DraftAnalysisRes
         factionPalace,
         roundTiming,
         innovations,
+        roundBonus,
         tableExtras,
         mapSafety,
       },
@@ -777,7 +918,8 @@ export function analyzeDraftSynergy(input: DraftAnalysisInput): DraftAnalysisRes
   allScored.sort(
     (a, b) =>
       b.synergyScore - a.synergyScore ||
-      b.scoreBreakdown.factionPalace + b.scoreBreakdown.roundTiming - (a.scoreBreakdown.factionPalace + a.scoreBreakdown.roundTiming)
+      b.scoreBreakdown.factionPalace + b.scoreBreakdown.roundTiming + b.scoreBreakdown.roundBonus -
+        (a.scoreBreakdown.factionPalace + a.scoreBreakdown.roundTiming + a.scoreBreakdown.roundBonus)
   );
 
   const limit = usePoolMode ? Math.min(30, input.topN ?? 8) : allScored.length;
@@ -790,10 +932,11 @@ export function analyzeDraftSynergy(input: DraftAnalysisInput): DraftAnalysisRes
     cur.marginOverNext = i === 0 ? (next ? cur.synergyScore - next.synergyScore : 0) : cur.synergyScore - best.synergyScore;
 
     const topPillar = [
-      { label: 'sinergia Raça+Palácio', score: cur.scoreBreakdown.factionPalace / 30 },
-      { label: 'alinhamento Rodadas+Ciências', score: cur.scoreBreakdown.roundTiming / 26 },
-      { label: 'Inovações da mesa', score: cur.scoreBreakdown.innovations / 16 },
-      { label: 'Ações de Livro & Carta Bônus', score: cur.scoreBreakdown.tableExtras / 14 },
+      { label: 'sinergia Raça+Palácio', score: cur.scoreBreakdown.factionPalace / 28 },
+      { label: 'alinhamento Rodadas+Ciências', score: cur.scoreBreakdown.roundTiming / 24 },
+      { label: 'Inovações da mesa', score: cur.scoreBreakdown.innovations / 14 },
+      { label: 'Bônus da Rodada R1', score: cur.scoreBreakdown.roundBonus / 12 },
+      { label: 'Ações de Livro', score: cur.scoreBreakdown.tableExtras / 8 },
       { label: 'posição segura na Roda de Terrenos', score: cur.scoreBreakdown.mapSafety / 14 },
     ].sort((a, b) => b.score - a.score)[0];
 
@@ -812,7 +955,8 @@ export function analyzeDraftSynergy(input: DraftAnalysisInput): DraftAnalysisRes
   const lockedCount =
     Number(Boolean(input.myLockedFactionId)) +
     Number(Boolean(input.myLockedTerrainId)) +
-    Number(Boolean(input.myLockedPalaceId));
+    Number(Boolean(input.myLockedPalaceId)) +
+    Number(Boolean(input.myLockedBonusCardId));
   const mySlots = draftOrder.filter((s) => s.seat === mySeat);
   const currentSlot = mySlots[lockedCount];
   const nextSlot = mySlots[lockedCount + 1];
@@ -824,11 +968,13 @@ export function analyzeDraftSynergy(input: DraftAnalysisInput): DraftAnalysisRes
   if (!input.myLockedFactionId) missingCategories.push('faction');
   if (!input.myLockedTerrainId) missingCategories.push('terrain');
   if (!input.myLockedPalaceId) missingCategories.push('palace');
+  if (!input.myLockedBonusCardId && poolBonusCards.length > 0) missingCategories.push('bonusCard');
 
   const categoryLabels: Record<DraftCategory, string> = {
     faction: 'Raça / Facção',
     terrain: 'Cor / Terreno',
     palace: 'Palácio',
+    bonusCard: 'Bônus da Rodada',
   };
 
   let nextPickRecommendation: NextPickRecommendation;
@@ -849,14 +995,49 @@ export function analyzeDraftSynergy(input: DraftAnalysisInput): DraftAnalysisRes
           : 'Sem combinações livres no pool atual.',
       explanation:
         missingCategories.length === 0
-          ? `Você travou ${bestOverall?.factionName ?? ''} + ${bestOverall?.terrainName ?? ''} + ${bestOverall?.palaceName ?? ''}. Clique em Iniciar Partida!`
-          : 'Adicione Raças, Cores ou Palácios abertos para receber a recomendação.',
+          ? `Você travou ${bestOverall?.factionName ?? ''} + ${bestOverall?.terrainName ?? ''} + ${bestOverall?.palaceName ?? ''}${bestOverall?.recommendedBonusCard ? ` + ${bestOverall.recommendedBonusCard.namePt}` : ''}. Clique em Iniciar Partida!`
+          : 'Adicione Raças, Cores, Palácios ou Bônus abertos para receber a recomendação.',
       categoryVorBreakdown: [],
     };
   } else {
-    const tiePriority: Record<DraftCategory, number> = { faction: 3, palace: 2, terrain: 1 };
+    const tiePriority: Record<DraftCategory, number> = { faction: 4, palace: 3, bonusCard: 2, terrain: 1 };
     const categoryVorBreakdown: CategoryVorOption[] = missingCategories
       .map((category) => {
+        if (category === 'bonusCard') {
+          const recBonus = bestOverall.recommendedBonusCard;
+          const recommendedId = recBonus?.id ?? poolBonusCards[0].id;
+          const recommendedName = recBonus?.namePt ?? poolBonusCards[0].namePt;
+          const bestPalace = PALACES.find((p) => p.id === bestOverall.candidate.palaceId);
+          const bestFaction = FACTIONS.find((f) => f.id === bestOverall.candidate.factionId);
+          const combined = new Set([
+            ...(bestFaction?.synergyTags ?? []),
+            ...(bestPalace?.synergyTags ?? []),
+          ]);
+          const otherBonuses = poolBonusCards.filter((bc) => bc.id !== recommendedId);
+          const bestAltBonusScore = otherBonuses.length
+            ? Math.max(
+                ...otherBonuses.map(
+                  (bc) => scoreRoundBonusForSetup(bc, bestOverall.candidate.factionId, bestPalace, activeRounds, combined).score
+                )
+              )
+            : Math.max(0, bestOverall.scoreBreakdown.roundBonus - 4);
+          const bestScoreWithPiece = bestOverall.synergyScore;
+          const bestScoreWithoutPiece = Math.max(
+            0,
+            bestScoreWithPiece - Math.max(0, bestOverall.scoreBreakdown.roundBonus - bestAltBonusScore)
+          );
+          const valueOverReplacement = Math.max(0, bestScoreWithPiece - bestScoreWithoutPiece);
+          return {
+            category,
+            categoryLabel: categoryLabels.bonusCard,
+            recommendedId,
+            recommendedName,
+            bestScoreWithPiece,
+            bestScoreWithoutPiece,
+            valueOverReplacement,
+          };
+        }
+
         const recommendedId =
           category === 'faction'
             ? bestOverall.candidate.factionId
@@ -1531,7 +1712,7 @@ export function recommendBestMoves(input: BestMoveInput): BestMoveResult {
     if (boardState.networkMajorityContested && (partial.actionId === 'terraform_build' || partial.actionId.startsWith('power_spades_'))) {
       strategicVp += 3.5;
       reasons.push('Expande sua rede na disputa pelos 18/12/6 PV de Maior Rede.');
-      if (input.factionId === 'moles' || input.factionId === 'nomads') {
+      if (input.factionId === 'moles' || input.factionId === 'navigators') {
         strategicVp += 1.2;
         reasons.push(`Vantagem de ${faction?.namePt ?? 'facção'} para conectar rede.`);
       }

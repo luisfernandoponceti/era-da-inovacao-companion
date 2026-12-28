@@ -250,14 +250,15 @@ export interface DraftCandidate {
   factionId: string;
   terrainId: string;
   palaceId: string;
+  bonusCardId?: string;
 }
 
 export type DraftFormat = 'reverse_snake' | 'standard_snake' | 'linear';
-export type DraftCategory = 'faction' | 'terrain' | 'palace';
+export type DraftCategory = 'faction' | 'terrain' | 'palace' | 'bonusCard';
 
 export interface DraftPickSlot {
   pickNumber: number;
-  wave: 1 | 2 | 3;
+  wave: 1 | 2 | 3 | 4;
   seat: number;
   isBackToBack: boolean;
 }
@@ -327,6 +328,7 @@ export interface DraftCandidateAnalysis {
     factionPalace: number;
     roundTiming: number;
     innovations: number;
+    roundBonus: number;
     tableExtras: number;
     mapSafety: number;
   };

@@ -10,6 +10,7 @@ import {
   simulatePowerCycle,
   simulateRoundPlan,
 } from '../domain/calculators.js';
+import { FACTIONS } from '../domain/gameCatalog.js';
 
 describe('getTerraformDistance', () => {
   it('calculates wrap-around distances on the 7-terrain wheel', () => {
@@ -204,23 +205,97 @@ describe('analyzeDraftSynergy', () => {
     expect(res.rankedCandidates.every((c) => c.candidate.terrainId !== 'lake')).toBe(true);
     expect(res.rankedCandidates.every((c) => c.candidate.palaceId !== 'palace-5')).toBe(true);
     expect(res.rankedCandidates[0].recommendedBonusCard).not.toBeNull();
-    expect(res.rankedCandidates[0].scoreBreakdown.tableExtras).toBeGreaterThan(0);
+    expect(res.rankedCandidates[0].scoreBreakdown.roundBonus).toBeGreaterThan(0);
     expect(res.rankedCandidates[0].draftOrderTip).toContain('Reverse Snake');
     expect(res.rankedCandidates[0].reasons.length).toBeGreaterThanOrEqual(2);
-    expect(res.nextPickRecommendation.categoryVorBreakdown.length).toBe(3);
+    expect(res.nextPickRecommendation.categoryVorBreakdown.length).toBe(4);
   });
 
-  it('builds exact Reverse Snake Draft order (N->1, 1->N, N->1) and flags back-to-back elbows', () => {
+  it('builds exact 4-wave Reverse Snake Draft order (N->1, 1->N, N->1, 1->N) and flags back-to-back elbows', () => {
     const order4 = buildDraftOrder(4, 'reverse_snake');
-    expect(order4.map((s) => s.seat)).toEqual([4, 3, 2, 1, 1, 2, 3, 4, 4, 3, 2, 1]);
+    expect(order4.map((s) => s.seat)).toEqual([4, 3, 2, 1, 1, 2, 3, 4, 4, 3, 2, 1, 1, 2, 3, 4]);
     expect(order4[3].isBackToBack).toBe(true); // Seat 1 elbow 1->2
     expect(order4[4].isBackToBack).toBe(true);
     expect(order4[7].isBackToBack).toBe(true); // Seat 4 elbow 2->3
     expect(order4[8].isBackToBack).toBe(true);
+    expect(order4[11].isBackToBack).toBe(true); // Seat 1 elbow 3->4
+    expect(order4[12].isBackToBack).toBe(true);
     expect(order4[0].isBackToBack).toBe(false);
 
     const order3 = buildDraftOrder(3, 'reverse_snake');
-    expect(order3.map((s) => s.seat)).toEqual([3, 2, 1, 1, 2, 3, 3, 2, 1]);
+    expect(order3.map((s) => s.seat)).toEqual([3, 2, 1, 1, 2, 3, 3, 2, 1, 1, 2, 3]);
+  });
+
+  it('contains strictly the 12 official Age of Innovation factions (no Terra Mystica Nomads)', () => {
+    const ids = FACTIONS.map((f) => f.id).sort();
+    expect(ids).toEqual([
+      'blessed',
+      'felines',
+      'goblins',
+      'illusionists',
+      'inventors',
+      'lizards',
+      'moles',
+      'monks',
+      'navigators',
+      'omar',
+      'philosophers',
+      'psychics',
+    ]);
+    expect(ids).not.toContain('nomads');
+  });
+
+  it('includes bonusCard in VOR breakdown and only completes draft when all 4 slots are locked', () => {
+    const partial = analyzeDraftSynergy({
+      autoGenerateFromPool: true,
+      draftFormat: 'reverse_snake',
+      mySeat: 4,
+      myLockedFactionId: 'navigators',
+      myLockedTerrainId: 'lake',
+      myLockedPalaceId: 'palace-9',
+      availableFactionIds: ['navigators'],
+      availableTerrainIds: ['lake'],
+      availablePalaceIds: ['palace-9'],
+      availableBonusCardIds: ['rb-river-reach', 'rb-coins-6'],
+      opponentTerrainIds: [],
+      roundScoringIds: ['rs-workshop-banking'],
+      availableInnovationIds: ['trading-routes'],
+      playerCount: 4,
+    });
+    expect(partial.nextPickRecommendation.isComplete).toBe(false);
+    expect(partial.nextPickRecommendation.recommendedCategory).toBe('bonusCard');
+    expect(partial.nextPickRecommendation.recommendedId).toBe('rb-river-reach');
+    expect(partial.rankedCandidates[0].recommendedBonusCard?.id).toBe('rb-river-reach');
+
+    const monksBonus = analyzeDraftSynergy({
+      autoGenerateFromPool: true,
+      availableFactionIds: ['monks'],
+      availableTerrainIds: ['wasteland'],
+      availablePalaceIds: ['palace-4'],
+      availableBonusCardIds: ['rb-pass-palace', 'rb-river-reach'],
+      opponentTerrainIds: [],
+      roundScoringIds: ['rs-palace-banking'],
+      availableInnovationIds: ['schools-neutral'],
+      playerCount: 4,
+    });
+    expect(monksBonus.rankedCandidates[0].recommendedBonusCard?.id).toBe('rb-pass-palace');
+
+    const complete = analyzeDraftSynergy({
+      autoGenerateFromPool: true,
+      myLockedFactionId: 'navigators',
+      myLockedTerrainId: 'lake',
+      myLockedPalaceId: 'palace-9',
+      myLockedBonusCardId: 'rb-river-reach',
+      availableFactionIds: ['navigators'],
+      availableTerrainIds: ['lake'],
+      availablePalaceIds: ['palace-9'],
+      availableBonusCardIds: ['rb-river-reach'],
+      opponentTerrainIds: [],
+      roundScoringIds: ['rs-workshop-banking'],
+      availableInnovationIds: ['trading-routes'],
+      playerCount: 4,
+    });
+    expect(complete.nextPickRecommendation.isComplete).toBe(true);
   });
 
   it('recommends double back-to-back pick for Seat 1 elbow and respects locked faction', () => {
@@ -260,7 +335,7 @@ describe('analyzeDraftSynergy', () => {
     expect(lockedRes.totalCombinationsEvaluated).toBe(4);
     expect(lockedRes.rankedCandidates.every((c) => c.candidate.factionId === 'felines')).toBe(true);
     expect(lockedRes.nextPickRecommendation.opponentPicksUntilNextTurn).toBe(0); // wave 2->3 elbow for seat 4!
-    expect(lockedRes.nextPickRecommendation.categoryVorBreakdown).toHaveLength(2);
+    expect(lockedRes.nextPickRecommendation.categoryVorBreakdown).toHaveLength(3); // terrain + palace + bonusCard
   });
 
   it('excludes opponentBonusCardIds and respects myLockedBonusCardId', () => {
@@ -425,7 +500,7 @@ describe('High-ELO action-order priority & pro heuristics', () => {
     const res = recommendBestMoves({
       currentRound: 3,
       roundScoringId: 'rs-workshop-law',
-      factionId: 'nomads',
+      factionId: 'goblins',
       palaceId: 'palace-9',
       homeTerrainId: 'desert',
       resources: {

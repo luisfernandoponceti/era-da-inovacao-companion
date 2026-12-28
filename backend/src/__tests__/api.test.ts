@@ -116,8 +116,8 @@ describe('Era da Inovação Companion API', () => {
     expect(poolDraftRes.status).toBe(200);
     expect(poolDraftRes.body.totalCombinationsEvaluated).toBe(8);
     expect(poolDraftRes.body.rankedCandidates[0].recommendedBonusCard?.id).toBe('rb-spade-book');
-    expect(poolDraftRes.body.draftOrder).toHaveLength(12);
-    expect(poolDraftRes.body.draftOrder.map((s: { seat: number }) => s.seat)).toEqual([4, 3, 2, 1, 1, 2, 3, 4, 4, 3, 2, 1]);
+    expect(poolDraftRes.body.draftOrder).toHaveLength(16);
+    expect(poolDraftRes.body.draftOrder.map((s: { seat: number }) => s.seat)).toEqual([4, 3, 2, 1, 1, 2, 3, 4, 4, 3, 2, 1, 1, 2, 3, 4]);
     expect(poolDraftRes.body.nextPickRecommendation).toBeDefined();
 
     const endRes = await request(app).post('/api/tools/endgame-projection').send({
