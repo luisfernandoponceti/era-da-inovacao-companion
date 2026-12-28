@@ -10,7 +10,15 @@ import {
   simulatePowerCycle,
   simulateRoundPlan,
 } from '../domain/calculators.js';
-import { FACTIONS } from '../domain/gameCatalog.js';
+import {
+  BONUS_CARDS,
+  BOOK_ACTIONS,
+  FACTIONS,
+  INNOVATIONS,
+  PALACES,
+  POWER_ACTIONS,
+  ROUND_SCORINGS,
+} from '../domain/gameCatalog.js';
 
 describe('getTerraformDistance', () => {
   it('calculates wrap-around distances on the 7-terrain wheel', () => {
@@ -825,5 +833,80 @@ describe('parseBgaPastedText', () => {
     expect(parsed.detectedStandings).toHaveLength(2);
     expect(parsed.detectedPlacement).toBe(1);
     expect(parsed.detectedFinalVp).toBe(174);
+  });
+});
+
+describe('Official Age of Innovation catalog audit (100% fidelity)', () => {
+  it('contains exact counts and verified Phase I incomes for all 17 Palaces', () => {
+    expect(PALACES).toHaveLength(17);
+    const byId = Object.fromEntries(PALACES.map((p) => [p.id, p]));
+    expect(byId['palace-1'].income).toEqual({ coins: 0, tools: 0, scholars: 0, books: 0, power: 5 });
+    expect(byId['palace-6'].income).toEqual({ coins: 0, tools: 0, scholars: 0, books: 1, power: 2 });
+    expect(byId['palace-8'].income).toEqual({ coins: 2, tools: 1, scholars: 0, books: 0, power: 2 });
+    expect(byId['palace-9'].income).toEqual({ coins: 0, tools: 0, scholars: 1, books: 0, power: 0 });
+    expect(byId['palace-10'].income).toEqual({ coins: 6, tools: 0, scholars: 0, books: 0, power: 0 });
+    expect(byId['palace-11'].income).toEqual({ coins: 0, tools: 1, scholars: 0, books: 0, power: 0 });
+    expect(byId['palace-12'].income).toEqual({ coins: 0, tools: 0, scholars: 0, books: 0, power: 8 });
+    expect(byId['palace-13'].income).toEqual({ coins: 3, tools: 0, scholars: 0, books: 1, power: 0 });
+    expect(byId['palace-14'].income).toEqual({ coins: 0, tools: 0, scholars: 0, books: 0, power: 6 });
+    expect(byId['palace-15'].income).toEqual({ coins: 0, tools: 0, scholars: 0, books: 0, power: 6 });
+    expect(byId['palace-16'].income).toEqual({ coins: 0, tools: 0, scholars: 0, books: 1, power: 2 });
+    expect(byId['palace-17'].income).toEqual({ coins: 0, tools: 0, scholars: 0, books: 0, power: 2 });
+  });
+
+  it('contains strictly the 18 official Innovations, 6 Book Actions, 6 Power Actions, 10 Round Bonuses, and 12 Round Scorings', () => {
+    expect(INNOVATIONS).toHaveLength(18);
+    expect(INNOVATIONS.map((i) => i.id)).not.toContain('aeronautics');
+    expect(INNOVATIONS.map((i) => i.id)).toContain('colleges');
+    expect(INNOVATIONS.map((i) => i.id)).toContain('university-neutral');
+
+    expect(BOOK_ACTIONS.map((b) => b.id)).toEqual([
+      'ba-power',
+      'ba-science',
+      'ba-coins',
+      'ba-guild-vp',
+      'ba-upgrade-guild',
+      'ba-spades-3',
+    ]);
+
+    expect(POWER_ACTIONS).toHaveLength(6);
+    expect(BONUS_CARDS).toHaveLength(10);
+    const passSchool = BONUS_CARDS.find((b) => b.id === 'rb-pass-school')!;
+    expect(passSchool.namePt).toContain('Ciência/Escola');
+    expect(passSchool.income.coins).toBe(4);
+
+    expect(ROUND_SCORINGS).toHaveLength(12);
+    const spadeTile = ROUND_SCORINGS.find((r) => r.id === 'rs-spade-engineering')!;
+    expect(spadeTile.cannotBeInRounds).toEqual([5, 6]);
+    expect(ROUND_SCORINGS.find((r) => r.id === 'rs-science-medicine')!.namePt).toContain('+1 PV');
+    expect(ROUND_SCORINGS.find((r) => r.id === 'rs-guild-medicine')!.namePt).toContain('+3 PV');
+    expect(ROUND_SCORINGS.find((r) => r.id === 'rs-track-engineering')!.namePt).toContain('+3 PV');
+  });
+
+  it('applies exact Phase I income dynamically from official Palace definitions', () => {
+    const baseInput = {
+      currentRound: 2,
+      selectedBonusCardId: undefined,
+      extraIncome: { coins: 0, tools: 0, scholars: 0, books: 0, power: 0 },
+      resources: {
+        coins: 0, tools: 0, scholars: 0, books: 0, bowl1: 4, bowl2: 4, bowl3: 0,
+        spadeCostTools: 3 as const, innovationsOwnedCount: 0, homeTerrainId: 'forest',
+      },
+      boardState: {
+        hasPalaceBuilt: true, workshopsOnBoard: 0, guildsOnBoard: 0, schoolsOnBoard: 0,
+        hasAdjacentOpponent: false, cheapestOpenHexSpades: 1 as const, canFoundCityWithBuild: false,
+        contestedPowerAction: false,
+        powerActionsAvailable: { spades2: true, spades1: true, tools2: true, coins7: true, bridge: true },
+        passBonusVpEstimate: 0, scienceMajorityGap1: false, networkMajorityContested: false,
+      },
+    };
+    const p8 = applyPhaseOneIncome({ ...baseInput, palaceId: 'palace-8' });
+    expect([p8.addedCoins, p8.addedTools, p8.addedPower]).toEqual([2, 2, 2]); // 1 base + 1 palace-8 tool
+
+    const p10 = applyPhaseOneIncome({ ...baseInput, palaceId: 'palace-10' });
+    expect([p10.addedCoins, p10.addedPower]).toEqual([6, 0]);
+
+    const p12 = applyPhaseOneIncome({ ...baseInput, palaceId: 'palace-12' });
+    expect([p12.addedCoins, p12.addedPower]).toEqual([0, 8]);
   });
 });

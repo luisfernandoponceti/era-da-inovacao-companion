@@ -615,11 +615,13 @@ export function analyzeDraftSynergy(input: DraftAnalysisInput): DraftAnalysisRes
     }))
     .filter((entry): entry is { round: number; tile: (typeof ROUND_SCORINGS)[number] } => Boolean(entry.tile));
 
-  const explicitSciences = (input.roundScienceIds ?? []).filter((s): s is ScienceId => Boolean(s));
+  const explicitSciences = (input.roundScienceIds ?? [])
+    .slice(0, 5)
+    .filter((s): s is ScienceId => Boolean(s));
   const roundSciences: ScienceId[] =
     explicitSciences.length > 0
       ? explicitSciences
-      : activeRounds.map((a) => a.tile.scienceId);
+      : activeRounds.filter((a) => a.round <= 5).map((a) => a.tile.scienceId);
   const uniqueSciences = new Set(roundSciences);
 
   const poolInnovations =
@@ -1568,8 +1570,8 @@ function roundTriggerBonus(
       break;
     case 'rs-guild-medicine':
       if (spec.triggersGuild) {
-        vp += 4;
-        labels.push('+4 PV de Guilda');
+        vp += 3;
+        labels.push('+3 PV de Guilda');
       }
       break;
     case 'rs-school':
@@ -1609,8 +1611,8 @@ function roundTriggerBonus(
     case 'rs-science':
     case 'rs-science-medicine':
       if (spec.triggersScience || spec.triggersSchool || spec.triggersUniversity) {
-        vp += 2;
-        labels.push('+2 PV de Ciência');
+        vp += 1;
+        labels.push('+1 PV de Ciência');
       }
       break;
     case 'rs-competency':
@@ -1628,8 +1630,8 @@ function roundTriggerBonus(
       break;
     case 'rs-track-engineering':
       if (spec.triggersScience) {
-        vp += 4;
-        labels.push('+4 PV de Avanço de Trilha');
+        vp += 3;
+        labels.push('+3 PV de Avanço de Trilha');
       }
       break;
   }
@@ -2345,7 +2347,7 @@ export function recommendBestMoves(input: BestMoveInput): BestMoveResult {
     boardState.roundBonusCardId === 'rb-pass-palace'
       ? (boardState.hasPalaceBuilt ? 4 : 0)
       : boardState.roundBonusCardId === 'rb-pass-school'
-        ? boardState.schoolsOnBoard * 3
+        ? round1(boardState.schoolsOnBoard * 2.2)
         : 0;
   specs.push(
     createBaseSpec({
@@ -2676,25 +2678,17 @@ export function applyPhaseOneIncome(input: PhaseOneIncomeInput): PhaseOneIncomeR
     breakdown.push(`${boardState.schoolsOnBoard} Escola(s): +${sScholars} Estud.`);
   }
 
-  // Palace income
+  // Palace income (official Appendix IV lookup)
   if (boardState.hasPalaceBuilt) {
+    const palaceItem = PALACES.find((p) => p.id === palaceId);
     const pShort = palaceId.replace('palace-', 'Palácio #');
-    if (palaceId === 'palace-1') {
-      addedPower += 5;
-      breakdown.push(`${pShort}: +5P`);
-    } else if (palaceId === 'palace-4' || palaceId === 'palace-11') {
-      addedScholars += 1;
-      breakdown.push(`${pShort}: +1 Estud.`);
-    } else if (palaceId === 'palace-6') {
-      addedBooks += 1;
-      addedPower += 2;
-      breakdown.push(`${pShort}: +1 Livro, +2P`);
-    } else if (palaceId === 'palace-9') {
-      addedCoins += 2;
-      breakdown.push(`${pShort}: +2$`);
-    } else if (palaceId === 'palace-10') {
-      addedCoins += 4;
-      breakdown.push(`${pShort}: +4$`);
+    if (palaceItem) {
+      addedCoins += palaceItem.income.coins;
+      addedTools += palaceItem.income.tools;
+      addedScholars += palaceItem.income.scholars;
+      addedBooks += palaceItem.income.books;
+      addedPower += palaceItem.income.power;
+      breakdown.push(`${pShort}: ${palaceItem.incomeSummary}`);
     } else {
       addedPower += 2;
       breakdown.push(`${pShort}: +2P`);

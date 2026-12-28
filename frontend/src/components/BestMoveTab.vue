@@ -213,7 +213,8 @@ const incomePreview = computed(() =>
       boardState: boardState.value,
       extraIncome: extraIncome.value,
     },
-    store.catalog?.bonusCards
+    store.catalog?.bonusCards,
+    store.catalog?.palaces
   )
 );
 
@@ -311,7 +312,8 @@ function applyMove(move: RecommendedMove) {
         boardState: boardState.value,
         extraIncome: extraIncome.value,
       },
-      store.catalog?.bonusCards
+      store.catalog?.bonusCards,
+      store.catalog?.palaces
     );
     resources.value = { ...inc.updatedResources };
     boardState.value = {
@@ -578,7 +580,10 @@ function blockabilityClass(b: RecommendedMove['blockability']) {
                 {{ rs.namePt }}
               </option>
             </select>
-            <span v-if="activeRoundScoring" class="muted" style="font-size: 10px">
+            <span v-if="currentRound === 6" class="muted" style="font-size: 10px">
+              Fase III: sem bônus na R6 (coberto pela Pontuação Final)
+            </span>
+            <span v-else-if="activeRoundScoring" class="muted" style="font-size: 10px">
               Fase III: <strong>{{ activeRoundScoring.phaseThreeBonusPt }}</strong>
             </span>
           </div>

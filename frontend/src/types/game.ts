@@ -31,6 +31,13 @@ export interface PalaceItem {
   nameEn: string;
   timing: Timing;
   incomeSummary: string;
+  income: {
+    coins: number;
+    tools: number;
+    scholars: number;
+    books: number;
+    power: number;
+  };
   abilitySummary: string;
   synergyTags: string[];
 }
@@ -59,6 +66,7 @@ export interface RoundScoringItem {
   scienceId: ScienceId;
   phaseThreeBonusPt: string;
   idealRounds: number[];
+  cannotBeInRounds?: number[];
   synergyTags: string[];
 }
 

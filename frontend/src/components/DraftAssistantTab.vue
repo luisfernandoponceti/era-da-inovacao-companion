@@ -56,7 +56,7 @@ const availableInnovationIds = ref<string[]>([
   'deus-ex-machina',
   'monument',
 ]);
-const availableBookActionIds = ref<string[]>(['ba-spade', 'ba-coins', 'ba-tools', 'ba-science', 'ba-bridge', 'ba-upgrade']);
+const availableBookActionIds = ref<string[]>(['ba-power', 'ba-science', 'ba-coins']);
 const availableBonusCardIds = ref<string[]>([
   'rb-spade-book',
   'rb-level-tools',
@@ -202,10 +202,22 @@ function randomizeTableSetup() {
   myLockedTerrainId.value = '';
   myLockedPalaceId.value = '';
   myLockedBonusCardId.value = '';
-  roundScoringIds.value = pickRandomSample(cat.roundScorings.map((r) => r.id), 6);
+  const drawnRounds = pickRandomSample(cat.roundScorings.map((r) => r.id), 6);
+  // Official rule: Spade scoring tile cannot be placed in Round 5 or Round 6
+  for (const idx of [4, 5]) {
+    if (drawnRounds[idx] === 'rs-spade-engineering') {
+      const swapIdx = drawnRounds.findIndex((id, i) => i < 4 && id !== 'rs-spade-engineering');
+      if (swapIdx !== -1) {
+        const tmp = drawnRounds[swapIdx];
+        drawnRounds[swapIdx] = drawnRounds[idx];
+        drawnRounds[idx] = tmp;
+      }
+    }
+  }
+  roundScoringIds.value = drawnRounds;
   roundScienceIds.value = ['', '', '', '', '', ''];
   availableInnovationIds.value = pickRandomSample(cat.innovations.map((i) => i.id), 6);
-  availableBookActionIds.value = cat.bookActions.map((b) => b.id);
+  availableBookActionIds.value = pickRandomSample(cat.bookActions.map((b) => b.id), 3);
   availableBonusCardIds.value = pickRandomSample(cat.bonusCards.map((b) => b.id), Math.min(cat.bonusCards.length, n + 3));
   filterFactionId.value = '';
   filterTerrainId.value = '';
@@ -802,10 +814,20 @@ async function startMatchFromCandidate(
                   {{ rs.namePt }}
                 </option>
               </select>
-              <div v-if="getRoundScoringInfo(roundScoringIds[r - 1])" class="badge badge-blue" style="font-size: 10px; justify-content: flex-start">
+              <div v-if="r === 6" class="badge" style="font-size: 10px; justify-content: flex-start">
+                R6: sem Fase III (Pontuação Final)
+              </div>
+              <div v-else-if="getRoundScoringInfo(roundScoringIds[r - 1])" class="badge badge-blue" style="font-size: 10px; justify-content: flex-start">
                 Fase III: {{ getRoundScoringInfo(roundScoringIds[r - 1])?.phaseThreeBonusPt }}
               </div>
-              <select v-model="roundScienceIds[r - 1]" class="select" style="font-size: 11px">
+              <div
+                v-if="roundScoringIds[r - 1] === 'rs-spade-engineering' && (r === 5 || r === 6)"
+                class="badge badge-red"
+                style="font-size: 10px; justify-content: flex-start"
+              >
+                ⚠ Regra oficial: Pás não sai em R5/R6
+              </div>
+              <select v-if="r < 6" v-model="roundScienceIds[r - 1]" class="select" style="font-size: 11px">
                 <option value="">Ciência (auto da peça)</option>
                 <option v-for="sci in store.catalog?.sciences" :key="sci.id" :value="sci.id">
                   Forçar: {{ sci.namePt }}
