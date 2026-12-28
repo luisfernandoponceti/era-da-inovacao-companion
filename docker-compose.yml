@@ -1,0 +1,41 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: era-inovacao-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-inovacao}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-inovacao_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-era_inovacao}
+    ports:
+      - '5435:5432'
+    volumes:
+      - ei_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-inovacao} -d ${POSTGRES_DB:-era_inovacao}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    container_name: era-inovacao-api
+    environment:
+      PORT: 4300
+      DATABASE_URL: postgres://${POSTGRES_USER:-inovacao}:${POSTGRES_PASSWORD:-inovacao_dev}@postgres:5432/${POSTGRES_DB:-era_inovacao}
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+    ports:
+      - '4300:4300'
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    container_name: era-inovacao-web
+    ports:
+      - '8084:80'
+    depends_on:
+      - backend
+
+volumes:
+  ei_pgdata:

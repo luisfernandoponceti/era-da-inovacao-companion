@@ -1,0 +1,200 @@
+import type { MatchRecord, RoundPlanNote } from '../domain/types.js';
+
+export function buildEmptyRoundPlans(): RoundPlanNote[] {
+  return [1, 2, 3, 4, 5, 6].map((round) => ({
+    round,
+    goals: [],
+    notes: '',
+  }));
+}
+
+export function createSeedMatches(): MatchRecord[] {
+  const now = new Date('2026-12-28T10:00:00.000Z').toISOString();
+
+  const activePlans = buildEmptyRoundPlans();
+  activePlans[0].goals = [
+    { id: 'g-1', text: 'Erguer 2 Oficinas vizinhas ao Lago para garantir Poder', done: true },
+    { id: 'g-2', text: 'Subir 1ª Guilda com desconto (3 moedas)', done: true },
+  ];
+  activePlans[0].notes = 'Boa abertura! Consegui o bônus de +2 Ferramentas.';
+
+  activePlans[1].goals = [
+    { id: 'g-3', text: 'Construir Palácio #6 (Grande Biblioteca)', done: true },
+    { id: 'g-4', text: 'Pegar 1ª competência em Engenharia', done: true },
+  ];
+  activePlans[1].notes = 'Renda de livros garantida para acelerar Inovação na R3.';
+
+  activePlans[2].goals = [
+    { id: 'g-5', text: 'Desenvolver Escola de Treinamento ou Bibliotecas', done: false },
+    { id: 'g-6', text: 'Fundar 1ª Cidade no corredor central', done: false },
+    { id: 'g-7', text: 'Avaliar queima de poder para Ação de 2 Pás (6P)', done: false },
+  ];
+  activePlans[2].notes = 'Atenção ao jogador de Pântano querendo fechar a ponte do rio.';
+
+  return [
+    {
+      id: 'match-seed-active-1',
+      title: 'Liga BGA #412 — Arena Ouro',
+      bgaTableId: '598421033',
+      mode: 'async',
+      status: 'active',
+      playerCount: 4,
+      currentRound: 3,
+      factionId: 'philosophers',
+      terrainId: 'forest',
+      palaceId: 'palace-6',
+      roundScoringIds: [
+        'rs-guild-law',
+        'rs-palace-banking',
+        'rs-innovation-law',
+        'rs-school-banking',
+        'rs-city-engineering',
+        'rs-spade-engineering',
+      ],
+      targetInnovationIds: ['schools-neutral', 'libraries', 'trading-routes'],
+      roundPlans: activePlans,
+      generalNotes: 'Partida assíncrona disputada. Foco em fechar 2 Cidades e liderar Engenharia + Finanças.',
+      endgameSnapshot: {
+        players: [
+          {
+            id: 'p-me',
+            name: 'Luís (Você)',
+            isMe: true,
+            currentVp: 52,
+            sciences: { banking: 5, law: 2, engineering: 6, medicine: 3 },
+            largestNetworkSize: 7,
+            leftoverCoins: 8,
+            leftoverTools: 2,
+            leftoverScholars: 1,
+            leftoverBooks: 2,
+            leftoverPowerBowl3: 3,
+            bonusEndGameVp: 4,
+          },
+          {
+            id: 'p-2',
+            name: 'Marina_BR',
+            isMe: false,
+            currentVp: 56,
+            sciences: { banking: 3, law: 5, engineering: 4, medicine: 2 },
+            largestNetworkSize: 8,
+            leftoverCoins: 6,
+            leftoverTools: 1,
+            leftoverScholars: 0,
+            leftoverBooks: 1,
+            leftoverPowerBowl3: 2,
+            bonusEndGameVp: 2,
+          },
+          {
+            id: 'p-3',
+            name: 'Kaito_JP',
+            isMe: false,
+            currentVp: 48,
+            sciences: { banking: 4, law: 3, engineering: 3, medicine: 5 },
+            largestNetworkSize: 5,
+            leftoverCoins: 11,
+            leftoverTools: 3,
+            leftoverScholars: 1,
+            leftoverBooks: 0,
+            leftoverPowerBowl3: 1,
+            bonusEndGameVp: 0,
+          },
+          {
+            id: 'p-4',
+            name: 'Helmut_DE',
+            isMe: false,
+            currentVp: 45,
+            sciences: { banking: 2, law: 4, engineering: 5, medicine: 4 },
+            largestNetworkSize: 6,
+            leftoverCoins: 5,
+            leftoverTools: 2,
+            leftoverScholars: 0,
+            leftoverBooks: 2,
+            leftoverPowerBowl3: 4,
+            bonusEndGameVp: 0,
+          },
+        ],
+      },
+      liveState: {
+        resources: {
+          coins: 11,
+          tools: 4,
+          scholars: 1,
+          books: 3,
+          bowl1: 3,
+          bowl2: 5,
+          bowl3: 4,
+          spadeCostTools: 3,
+          innovationsOwnedCount: 0,
+          homeTerrainId: 'forest',
+        },
+        boardState: {
+          hasPalaceBuilt: true,
+          workshopsOnBoard: 2,
+          guildsOnBoard: 1,
+          schoolsOnBoard: 1,
+          hasAdjacentOpponent: true,
+          cheapestOpenHexSpades: 1,
+          canFoundCityWithBuild: false,
+          contestedPowerAction: true,
+          powerActionsAvailable: { spades2: true, spades1: true, tools2: true, coins7: true, bridge: true },
+          passBonusVpEstimate: 2,
+          scienceMajorityGap1: false,
+          networkMajorityContested: false,
+          roundBonusCardId: 'rb-spade-book',
+          roundBonusActionUsed: false,
+        },
+        extraIncome: { coins: 0, tools: 0, scholars: 0, books: 0, power: 0 },
+        selectedBonusCardId: 'rb-spade-book',
+        lastUpdatedAt: now,
+      },
+      finalVp: null,
+      placement: null,
+      createdAt: '2026-12-26T14:20:00.000Z',
+      updatedAt: now,
+    },
+    {
+      id: 'match-seed-done-1',
+      title: 'Tempo Real — Mesa Noturna 3J',
+      bgaTableId: '597102944',
+      mode: 'realtime',
+      status: 'completed',
+      playerCount: 3,
+      currentRound: 6,
+      factionId: 'felines',
+      terrainId: 'desert',
+      palaceId: 'palace-5',
+      roundScoringIds: ['rs-workshop', 'rs-school', 'rs-city', 'rs-science', 'rs-city', 'rs-innovation'],
+      targetInnovationIds: ['league-of-cities', 'monument', 'architecture'],
+      roundPlans: buildEmptyRoundPlans(),
+      generalNotes: 'Três Cidades até R5 garantiram 9 avanços de Ciência gratuitos + Monumento.',
+      endgameSnapshot: null,
+      liveState: null,
+      finalVp: 174,
+      placement: 1,
+      createdAt: '2026-12-22T23:10:00.000Z',
+      updatedAt: '2026-12-23T01:40:00.000Z',
+    },
+    {
+      id: 'match-seed-done-2',
+      title: 'Assíncrona 4J — Desafio das Guildas',
+      bgaTableId: '595884120',
+      mode: 'async',
+      status: 'completed',
+      playerCount: 4,
+      currentRound: 6,
+      factionId: 'omar',
+      terrainId: 'lake',
+      palaceId: 'palace-10',
+      roundScoringIds: ['rs-guild', 'rs-spade', 'rs-guild', 'rs-palace', 'rs-innovation', 'rs-city'],
+      targetInnovationIds: ['trading-routes', 'guilds', 'steam-power'],
+      roundPlans: buildEmptyRoundPlans(),
+      generalNotes: 'Perdi a Maior Rede por 1 conexão no final; preciso investir antes em Navegação.',
+      endgameSnapshot: null,
+      liveState: null,
+      finalVp: 151,
+      placement: 2,
+      createdAt: '2026-12-15T09:00:00.000Z',
+      updatedAt: '2026-12-20T18:30:00.000Z',
+    },
+  ];
+}
